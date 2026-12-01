@@ -217,7 +217,9 @@ export function formatReminderMessage(reminder, bodyText, attempt, maxAttempts, 
   const emoji = isFinal ? '🚨' : (TONE_EMOJI[reminder.tone] || '🔔');
   const rawTitle = isFinal ? L.final_prefix(reminder.title) : reminder.title;
   const title = escMd(rawTitle);
-  const body = escMd(bodyText);
+  const noteText = String(reminder.note || '').trim();
+  const extra = String(bodyText || '').trim();
+  const body = extra && extra !== noteText ? `\n\n${escMd(extra)}` : '';
   let hookHead = L.news_hook;
   if (newsText && Array.isArray(L.news_hooks) && L.news_hooks.length) {
     const ix = tgMixHash(`${reminder.id}|${attempt}|${newsText}|${bodyText}`) % L.news_hooks.length;
@@ -229,7 +231,7 @@ export function formatReminderMessage(reminder, bodyText, attempt, maxAttempts, 
   const note = reminder.note ? `\n\n_${escMd(reminder.note)}_` : '';
   const header = isFinal ? `\n\n${escMd(L.final_hint)}` : '';
   const attemptLine = attempt > 1 ? `\n\n_${escMd(L.attempt_line(attempt, maxAttempts))}_` : '';
-  return `${emoji} *${title}*\n\n${body}${newsBlock}${note}${header}${attemptLine}`;
+  return `${emoji} *${title}*${body}${newsBlock}${note}${header}${attemptLine}`;
 }
 
 export function reminderInlineKeyboard(reminderId, lang = 'ru') {

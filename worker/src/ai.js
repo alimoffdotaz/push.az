@@ -321,19 +321,15 @@ export async function buildPushBody(
   _pendingCount = 0,
   options = null,
 ) {
-  const L = pickLang(lang);
   const opts = options && typeof options === 'object' ? options : {};
   const { newsCategories = [], userId = '' } = opts;
-  let baseText = null;
-  if (env.ENABLE_AI_GENERATION === 'true' && env.AI) {
-    baseText = await generateAIText(env.AI, reminder, attempt, L);
-  }
-  if (!baseText) baseText = pickFallbackText(reminder, attempt, L);
-  if (baseText.length > 180) baseText = baseText.slice(0, 177) + '…';
+  const note = String(reminder.note || '').trim();
+  let text = note;
+  if (text.length > 360) text = text.slice(0, 357) + '…';
 
   let newsLine = null;
   if (Array.isArray(newsCategories) && newsCategories.length && userId) {
-    newsLine = await pickNewsLine(env, L, newsCategories, userId);
+    newsLine = await pickNewsLine(env, pickLang(lang), newsCategories, userId);
   }
-  return { text: baseText, newsLine, challenge: null };
+  return { text, newsLine, challenge: null };
 }

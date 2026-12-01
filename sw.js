@@ -1,6 +1,6 @@
 import { config } from '/db.js';
 
-const CACHE = 'push-az-v38';
+const CACHE = 'push-az-v39';
 const ASSETS = [
   '/',
   '/index.html',
@@ -259,12 +259,15 @@ self.addEventListener('push', (event) => {
   const rKey = String(reminderId || (data.tag != null && data.tag !== '' ? `tag-${data.tag}` : 'push'));
   const { icon, badge, image } = pickNotificationVisuals(rKey, attempt, isFinal, urgent, data.tone);
 
-  let composedBody = data.body || L.default_body;
+  let composedBody = typeof data.body === 'string' ? data.body.trim() : '';
   const newsLine = typeof data.newsLine === 'string' ? data.newsLine.trim() : '';
   if (isReminder && newsLine && attempt <= 1) {
     const prefix = L.news_line_prefix || '';
-    composedBody = `${composedBody}\n${prefix ? prefix + ' ' : ''}${newsLine}`;
+    composedBody = composedBody
+      ? `${composedBody}\n${prefix ? prefix + ' ' : ''}${newsLine}`
+      : `${prefix ? prefix + ' ' : ''}${newsLine}`;
   }
+  if (!composedBody) composedBody = L.default_body;
   if (composedBody.length > 420) {
     composedBody = composedBody.slice(0, 417) + '...';
   }
