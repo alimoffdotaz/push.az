@@ -1,6 +1,6 @@
 import { config } from '/db.js';
 
-const CACHE = 'push-az-v37';
+const CACHE = 'push-az-v38';
 const ASSETS = [
   '/',
   '/index.html',
@@ -201,6 +201,21 @@ self.addEventListener('push', (event) => {
 
   const L = swDict(data.lang);
   if (!data.body && !('title' in data)) data.body = L.default_notif_body;
+
+  if (data.type === 'asma') {
+    const title = data.title || 'push.az';
+    event.waitUntil(
+      self.registration.showNotification(title, {
+        body: data.body || '',
+        icon: '/icons/icon-512.png',
+        badge: '/icons/icon-512.png',
+        tag: 'push-az-asma',
+        renotify: true,
+        data: { ...data, url: data.url || '/', receivedAt: Date.now() },
+      }),
+    );
+    return;
+  }
 
   if (data.type === 'namaz') {
     const title = data.title || 'push.az';

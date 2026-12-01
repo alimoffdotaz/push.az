@@ -15,7 +15,8 @@ CREATE TABLE IF NOT EXISTS users (
   namaz_timezone    TEXT,
   namaz_prayers     TEXT    NOT NULL DEFAULT '["fajr","dhuhr","asr","maghrib","isha","midnight"]',
   namaz_lead_min    INTEGER NOT NULL DEFAULT 10,    -- za skolko minut do namaza slat' push
-  namaz_fajr_pre1h  INTEGER NOT NULL DEFAULT 1      -- push za 1 chas do fadjra
+  namaz_fajr_pre1h  INTEGER NOT NULL DEFAULT 1,     -- push za 1 chas do fadjra
+  asma_enabled      INTEGER NOT NULL DEFAULT 0      -- ezhednevnoe imya Allakha (99)
 );
 
 -- WebAuthn credentials (passkeys)
@@ -151,6 +152,14 @@ CREATE TABLE IF NOT EXISTS namaz_sent (
   prayer   TEXT    NOT NULL,
   sent_at  INTEGER NOT NULL,
   PRIMARY KEY (user_id, date_key, prayer)
+);
+
+CREATE TABLE IF NOT EXISTS asma_sent (
+  user_id    TEXT    NOT NULL,
+  date_key   TEXT    NOT NULL,
+  name_index INTEGER NOT NULL,
+  sent_at    INTEGER NOT NULL,
+  PRIMARY KEY (user_id, date_key)
 );
 
 CREATE TABLE IF NOT EXISTS news_cache (

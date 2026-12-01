@@ -649,6 +649,14 @@ function renderNewsCategories() {
   }
 }
 
+function fillAsmaSettings() {
+  const box = document.getElementById('settings-asma');
+  if (!box) return;
+  box.hidden = !state.user;
+  const en = document.getElementById('asma-enabled');
+  if (en) en.checked = !!(state.user && state.user.asmaEnabled);
+}
+
 function namazFromUser() {
   const n = state.user && state.user.namaz;
   const prayers = Array.isArray(n?.prayers) && n.prayers.length ? n.prayers : [...NAMAZ_PRAYER_IDS];
@@ -1787,6 +1795,7 @@ async function openSettings() {
   const newsBox = document.getElementById('settings-news');
   if (newsBox) newsBox.hidden = !state.user;
   renderNewsCategories();
+  fillAsmaSettings();
   fillNamazSettings();
   refreshNamazToday();
   renderTelegramSection();
@@ -1812,6 +1821,21 @@ async function saveSettings(e) {
       try {
         const r = await api('/api/user/news-categories', { method: 'POST', body: { categories: selected } });
         state.user = { ...state.user, newsCategories: r.newsCategories || [] };
+        await config.set('user', state.user);
+      } catch (err) {
+        toast(t('err.generic', { err: err?.message || err }), 'error');
+        closeSettings();
+        return;
+      }
+    }
+    const asmaBox = document.getElementById('settings-asma');
+    if (asmaBox) {
+      try {
+        const r = await api('/api/user/asma', {
+          method: 'POST',
+          body: { enabled: !!document.getElementById('asma-enabled')?.checked },
+        });
+        state.user = { ...state.user, asmaEnabled: !!r.asmaEnabled };
         await config.set('user', state.user);
       } catch (err) {
         toast(t('err.generic', { err: err?.message || err }), 'error');

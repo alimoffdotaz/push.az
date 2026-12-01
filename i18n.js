@@ -139,6 +139,10 @@ const DICT = {
     'settings.news_cat.culture': 'Культура',
     'settings.news_cat.business': 'Бизнес',
     'settings.news_cat.world': 'В мире',
+    'asma.title': 'Имена Аллаха',
+    'asma.hint':
+      'Раз в день в 8:00 по вашему часовому поясу (если место намаза не задано — по Баку): арабский, чтение, перевод, краткий тафсир по ас-Садуку и абджад.',
+    'asma.enable': 'Присылать каждый день одно из 99 имён',
     'namaz.title': 'Намаз',
     'namaz.hint': 'Время по расчёту джафари (Кум). Напоминание придёт веб-пушем и в Telegram, если бот привязан.',
     'namaz.enable': 'Напоминать о намазах',
@@ -372,6 +376,10 @@ const DICT = {
     'settings.news_cat.culture': 'Mədəniyyət',
     'settings.news_cat.business': 'Biznes',
     'settings.news_cat.world': 'Dünyada',
+    'asma.title': 'Allahın adları',
+    'asma.hint':
+      'Hər gün saat 8:00-da sizin saat qurşağınızla (namaz yeri yoxdursa — Bakı): ərəbcə, oxunuş, tərcümə, Şeyx Səduqdan qısa təfsir və əbcəd.',
+    'asma.enable': '99 addan hər gün birini göndər',
     'namaz.title': 'Namaz',
     'namaz.hint': 'Vaxt Cəfəri (Qum) hesabı ilə. Bildiriş web push və Telegram-a (bot bağlıdırsa) gələcək.',
     'namaz.enable': 'Namaz vaxtlarını xatırlat',
@@ -595,6 +603,10 @@ const DICT = {
     'settings.news_cat.culture': 'Culture',
     'settings.news_cat.business': 'Business',
     'settings.news_cat.world': 'World',
+    'asma.title': 'Names of Allah',
+    'asma.hint':
+      'Once a day at 8:00 in your time zone (Baku if prayer location is not set): Arabic, reading, translation, a short tafsir from al-Saduq, and the abjad number.',
+    'asma.enable': 'Send one of the 99 names each day',
     'namaz.title': 'Prayer times',
     'namaz.hint': 'Times use the Ja\'fari (Qum) calculation. Alerts go to web push and Telegram if the bot is linked.',
     'namaz.enable': 'Remind me of prayer times',

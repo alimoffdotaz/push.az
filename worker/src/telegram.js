@@ -336,6 +336,30 @@ export async function tgSendNamazToUser(env, userId, title, body, lang = 'ru') {
   return { sent, failed };
 }
 
+export async function tgSendAsmaToUser(env, userId, title, body) {
+  const chats = await env.DB.prepare(
+    `SELECT chat_id FROM telegram_links WHERE user_id = ?1`,
+  )
+    .bind(userId)
+    .all();
+  const list = chats.results || [];
+  if (!list.length) return { sent: 0, failed: 0 };
+  const text = `${title}\n\n${body}`;
+  let sent = 0;
+  let failed = 0;
+  for (const row of list) {
+    try {
+      const res = await tgSendMessage(env, row.chat_id, text, { parse_mode: undefined });
+      if (res.ok) sent++;
+      else failed++;
+    } catch (err) {
+      console.warn('[tg] asma send', err?.message || err);
+      failed++;
+    }
+  }
+  return { sent, failed };
+}
+
 // ============================================================================
 // Link-flow: generate code, consume code
 // ============================================================================

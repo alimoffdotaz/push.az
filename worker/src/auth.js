@@ -473,6 +473,7 @@ export async function handleMe(request, env) {
 
   let newsCategories = [];
   let namaz = parseNamazSettings(null);
+  let asmaEnabled = false;
   try {
     const rowN = await env.DB.prepare(
       `SELECT news_categories, namaz_enabled, namaz_lat, namaz_lng, namaz_city, namaz_timezone, namaz_prayers, namaz_lead_min, namaz_fajr_pre1h
@@ -482,6 +483,14 @@ export async function handleMe(request, env) {
       .first();
     newsCategories = parseUserNewsCategories(rowN?.news_categories);
     namaz = parseNamazSettings(rowN);
+    try {
+      const rowA = await env.DB.prepare(`SELECT asma_enabled FROM users WHERE id = ?1`)
+        .bind(user.userId)
+        .first();
+      asmaEnabled = Number(rowA?.asma_enabled) === 1;
+    } catch {
+      asmaEnabled = false;
+    }
   } catch {
     try {
       const rowN = await env.DB.prepare(`SELECT news_categories FROM users WHERE id = ?1`)
@@ -494,7 +503,7 @@ export async function handleMe(request, env) {
   }
 
   return {
-    user: { id: user.userId, displayName: user.displayName, lang: user.lang, newsCategories, namaz },
+    user: { id: user.userId, displayName: user.displayName, lang: user.lang, newsCategories, namaz, asmaEnabled },
     credentials: creds.results || [],
   };
 }

@@ -20,6 +20,7 @@ import {
   createLinkCode,
   tgSendReminderToUser,
   tgSendNamazToUser,
+  tgSendAsmaToUser,
   setTelegramWebhook,
   getTelegramWebhookInfo,
 } from './telegram.js';
@@ -28,6 +29,7 @@ import {
   handleSetNamaz,
   runNamazScheduler,
 } from './namaz.js';
+import { handleSetAsma, runAsmaScheduler } from './asma.js';
 
 // ============================================================================
 // Glavnyy Worker entry point
@@ -216,6 +218,12 @@ async function handleRequest(request, env, ctx) {
   if (tgUnlinkMatch && method === 'DELETE') {
     if (!user) return jsonResponse({ error: 'unauthorized' }, 401, request, env);
     return handleTelegramUnlink(request, env, user, tgUnlinkMatch[1]);
+  }
+  if (path === '/api/user/asma' && method === 'POST') {
+    if (!user) return jsonResponse({ error: 'unauthorized' }, 401, request, env);
+    const result = await handleSetAsma(request, env, user);
+    if (result?.error) return jsonResponse({ error: result.error }, result.status || 400, request, env);
+    return jsonResponse(result, 200, request, env);
   }
   if (path === '/api/user/namaz' && method === 'GET') {
     if (!user) return jsonResponse({ error: 'unauthorized' }, 401, request, env);
@@ -606,6 +614,12 @@ async function runScheduler(env) {
     await runNamazScheduler(env, vapid, tgSendNamazToUser);
   } catch (err) {
     console.error('[scheduler] namaz', err?.message || err);
+  }
+
+  try {
+    await runAsmaScheduler(env, vapid, tgSendAsmaToUser);
+  } catch (err) {
+    console.error('[scheduler] asma', err?.message || err);
   }
 }
 
