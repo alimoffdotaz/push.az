@@ -202,7 +202,13 @@ async function tgEditMessage(env, chatId, messageId, text, extra = {}) {
 // Reminder -> Telegram message
 // ============================================================================
 
-const TONE_EMOJI = { friendly: '💜', urgent: '⚡️', funny: '😆', aggressive: '🔥' };
+const TONE_EMOJI = { normal: '🔔', important: '⚡️', critical: '‼️' };
+
+function toneEmoji(tone) {
+  if (tone === 'critical' || tone === 'aggressive') return TONE_EMOJI.critical;
+  if (tone === 'important' || tone === 'urgent') return TONE_EMOJI.important;
+  return TONE_EMOJI.normal;
+}
 
 function tgMixHash(s) {
   let h = 0;
@@ -214,7 +220,7 @@ function tgMixHash(s) {
 export function formatReminderMessage(reminder, bodyText, attempt, maxAttempts, lang = 'ru', newsText = null) {
   const L = dict(lang);
   const isFinal = attempt >= maxAttempts;
-  const emoji = isFinal ? '🚨' : (TONE_EMOJI[reminder.tone] || '🔔');
+  const emoji = isFinal ? '🚨' : toneEmoji(reminder.tone);
   const rawTitle = isFinal ? L.final_prefix(reminder.title) : reminder.title;
   const title = escMd(rawTitle);
   const noteText = String(reminder.note || '').trim();

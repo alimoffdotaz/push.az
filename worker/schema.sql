@@ -82,7 +82,7 @@ CREATE TABLE IF NOT EXISTS reminders (
   note            TEXT    DEFAULT '',
   fire_at         INTEGER NOT NULL,
   repeat          TEXT    NOT NULL DEFAULT 'none',
-  tone            TEXT    NOT NULL DEFAULT 'friendly',
+  tone            TEXT    NOT NULL DEFAULT 'important',
   status          TEXT    NOT NULL DEFAULT 'active',
 
   send_count      INTEGER NOT NULL DEFAULT 0,

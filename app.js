@@ -76,8 +76,14 @@ function repeatLabel(repeat) {
   return t('repeat.' + repeat);
 }
 
-const TONE_EMOJI = { friendly: '\ud83d\udc9c', urgent: '\u26a1', funny: '\ud83d\ude06', aggressive: '\ud83d\udd25' };
-function toneLabel(tone) { return t('tone.' + (tone || 'friendly')); }
+const TONE_EMOJI = { normal: '\ud83d\udd14', important: '\u26a1', critical: '\u203c\ufe0f' };
+function normalizeTone(tone, fallback = 'normal') {
+  if (tone === 'critical' || tone === 'aggressive') return 'critical';
+  if (tone === 'important' || tone === 'urgent') return 'important';
+  if (tone === 'normal' || tone === 'friendly' || tone === 'funny') return 'normal';
+  return fallback;
+}
+function toneLabel(tone) { return t('tone.' + normalizeTone(tone)); }
 
 const NEWS_CATEGORY_IDS = [
   'tech',
@@ -1142,7 +1148,7 @@ async function syncReminderToBackend(r) {
         note: r.note || '',
         fireAt: r.fireAt,
         repeat: r.repeat || 'none',
-        tone: r.tone || 'friendly',
+        tone: normalizeTone(r.tone),
       },
     });
   } catch (err) {
@@ -1188,7 +1194,7 @@ async function syncAllReminders() {
           note: s.note || '',
           fireAt: Number(s.fire_at),
           repeat: s.repeat || 'none',
-          tone: s.tone || 'friendly',
+          tone: normalizeTone(s.tone),
           status: s.status || 'active',
           acked: s.status === 'acked' || !!s.acked_at,
           updatedAt: Number(s.updated_at) || Date.now(),
@@ -1361,7 +1367,8 @@ function renderItem(r, isPast = false) {
 
   const toneEl = node.querySelector('.reminder-tone');
   if (toneEl && r.tone) {
-    toneEl.textContent = TONE_EMOJI[r.tone] + ' ' + toneLabel(r.tone);
+    const toneId = normalizeTone(r.tone);
+    toneEl.textContent = (TONE_EMOJI[toneId] || '') + ' ' + toneLabel(toneId);
     toneEl.hidden = false;
   }
 
@@ -1396,7 +1403,7 @@ async function addReminder(e) {
   const note = (noteEl?.value || '').trim();
   const whenStr = whenEl?.value || '';
   const repeat = repeatEl?.value || 'none';
-  const tone = toneEl ? toneEl.value : 'friendly';
+  const tone = normalizeTone(toneEl ? toneEl.value : 'important', 'important');
   if (!title) {
     toast(t('toast.compose_title'), 'error');
     return;

@@ -1,6 +1,6 @@
 import { config } from '/db.js';
 
-const CACHE = 'push-az-v41';
+const CACHE = 'push-az-v42';
 const ASSETS = [
   '/',
   '/index.html',
@@ -132,37 +132,17 @@ function swDict(lang) {
   return SW_I18N[lang] || SW_I18N.ru;
 }
 
-/** Stabil'nyy indeks dlya rotatsii ikonok (odin i tot zhe push = tot zhe vizual). */
-function swStableIndex(seedStr, modulo) {
-  if (modulo <= 0) return 0;
-  let h = 0;
-  const s = String(seedStr);
-  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0;
-  return Math.abs(h) % modulo;
-}
-
 const TONE_EMOJI = {
-  friendly: '💜',
-  urgent: '⚡',
-  funny: '😆',
-  aggressive: '🔥',
+  normal: '🔔',
+  important: '⚡',
+  critical: '‼️',
 };
 
-/** Ikonki malogo razmera — sm. /icons; cherez raznyye formy brenda. */
-const NOTIF_ICONS = [
-  '/icons/icon-512.png',
-  '/icons/icon-256.png',
-  '/icons/icon-192.png',
-  '/icons/apple-touch-icon.png',
-  '/icons/icon-maskable-256.png',
-  '/icons/icon-maskable-192.png',
-  '/icons/icon-alert-512.png',
-];
-
-const NOTIF_BADGES = ['/icons/icon-192.png', '/icons/icon-maskable-192.png', '/icons/favicon-64.png'];
-
-/** Krupnoye izobrazheniye (Android Chrome); iOS chasto ignoriruyet. */
-const NOTIF_LARGE_IMAGES = ['/icons/icon-maskable-512.png', '/icons/icon-512.png', '/icons/icon-alert-512.png'];
+function normalizeTone(tone) {
+  if (tone === 'critical' || tone === 'aggressive') return 'critical';
+  if (tone === 'important' || tone === 'urgent') return 'important';
+  return 'normal';
+}
 
 const NAMAZ_ICONS = {
   fajr: '/icons/namaz-fajr.png',
@@ -173,15 +153,17 @@ const NAMAZ_ICONS = {
   midnight: '/icons/namaz-midnight.png',
 };
 
-function pickNotificationVisuals(reminderId, attempt, isFinal, urgent, tone) {
-  const key = `${reminderId}\0${attempt}\0${tone || ''}`;
-  let icon = NOTIF_ICONS[swStableIndex(key, NOTIF_ICONS.length)];
-  if (isFinal) {
-    icon = '/icons/icon-alert-512.png';
+function pickNotificationVisuals(attempt, isFinal, tone) {
+  const level = normalizeTone(tone);
+  if (isFinal || level === 'critical' || (level === 'important' && attempt >= 3)) {
+    return {
+      icon: '/icons/icon-alert-512.png',
+      badge: '/icons/icon-192.png',
+      image: '/icons/icon-alert-512.png',
+    };
   }
-  const badge = NOTIF_BADGES[swStableIndex(key + ':b', NOTIF_BADGES.length)];
-  const image = NOTIF_LARGE_IMAGES[swStableIndex(key + ':i', NOTIF_LARGE_IMAGES.length)];
-  return { icon, badge, image };
+  const icon = level === 'important' ? '/icons/icon-maskable-512.png' : '/icons/icon-512.png';
+  return { icon, badge: '/icons/icon-192.png', image: icon };
 }
 
 function pickNamazVisuals(prayer) {
@@ -243,21 +225,18 @@ self.addEventListener('push', (event) => {
   const pendingCount = Number(data.pendingCount || 0);
   const challenge = data.challenge || null;
 
-  const urgent = attempt >= 3;
+  const level = normalizeTone(data.tone);
   const isFinal = isReminder && attempt >= maxAttempts;
+  const loud = level === 'critical' || (level === 'important' && attempt >= 3);
   const baseTitle = data.title || 'push.az';
-  const te =
-    isReminder && !isFinal && data.tone && TONE_EMOJI[data.tone] ? TONE_EMOJI[data.tone] + ' ' : '';
-  let title;
-  if (isFinal) title = L.final_prefix + baseTitle;
-  else if (urgent) title = baseTitle + ' \u203c';
-  else title = baseTitle;
+  const te = isReminder && !isFinal ? (TONE_EMOJI[level] || '') + ' ' : '';
+  let title = isFinal ? L.final_prefix + baseTitle : baseTitle;
+  if (!isFinal && loud) title += ' \u203c';
   if (te) title = te + title;
   // iOS pochti vsegda pokazyvaet ikonku PWA; razlichaem po pervomu emoji v zagolovke.
   if (isReminder && !String(title).startsWith('📌')) title = '📌 ' + title;
 
-  const rKey = String(reminderId || (data.tag != null && data.tag !== '' ? `tag-${data.tag}` : 'push'));
-  const { icon, badge, image } = pickNotificationVisuals(rKey, attempt, isFinal, urgent, data.tone);
+  const { icon, badge, image } = pickNotificationVisuals(attempt, isFinal, level);
 
   let composedBody = typeof data.body === 'string' ? data.body.trim() : '';
   const newsLine = typeof data.newsLine === 'string' ? data.newsLine.trim() : '';
@@ -282,7 +261,7 @@ self.addEventListener('push', (event) => {
       ? 'push-az-final-' + (reminderId || 'generic')
       : 'push-az-' + (reminderId || 'generic'),
     renotify: true,
-    requireInteraction: true,
+    requireInteraction: !isReminder || level !== 'normal',
     data: {
       ...data,
       challenge,
@@ -307,11 +286,11 @@ self.addEventListener('push', (event) => {
 
   if (isReminder) {
     try {
-      options.vibrate = isFinal
+      options.vibrate = isFinal || level === 'critical'
         ? [300, 100, 300, 100, 300, 100, 600]
-        : urgent
+        : level === 'important'
           ? [200, 80, 200, 80, 400]
-          : [100, 40, 100];
+          : [80, 40, 80];
     } catch {}
     if (attempt > 1) {
       options.body = options.body + ' (' + attempt + '/' + maxAttempts + ')';

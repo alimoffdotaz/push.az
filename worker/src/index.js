@@ -1,4 +1,5 @@
 import { sendWebPush } from './push.js';
+import { normalizeTone, tonePlan } from './tones.js';
 import { buildPushBody } from './ai.js';
 import { refreshNewsForActiveUsers } from './news.js';
 import {
@@ -354,7 +355,11 @@ async function handleListReminders(request, env, user) {
     .bind(user.userId)
     .all();
 
-  return jsonResponse({ reminders: rows.results || [] }, 200, request, env);
+  const reminders = (rows.results || []).map((row) => ({
+    ...row,
+    tone: normalizeTone(row.tone, 'normal'),
+  }));
+  return jsonResponse({ reminders }, 200, request, env);
 }
 
 async function handleUpsertReminder(request, env, user) {
@@ -373,7 +378,7 @@ async function handleUpsertReminder(request, env, user) {
     note = '',
     fireAt,
     repeat = 'none',
-    tone = 'friendly',
+    tone = 'important',
   } = body || {};
 
   if (!id || !title || !fireAt) {
@@ -382,7 +387,8 @@ async function handleUpsertReminder(request, env, user) {
   if (!['none', 'daily', 'weekly', 'monthly'].includes(repeat)) {
     return jsonResponse({ error: 'invalid repeat' }, 400, request, env);
   }
-  if (!['friendly', 'urgent', 'funny', 'aggressive'].includes(tone)) {
+  const storedTone = normalizeTone(tone, '');
+  if (!storedTone) {
     return jsonResponse({ error: 'invalid tone' }, 400, request, env);
   }
 
@@ -415,7 +421,7 @@ async function handleUpsertReminder(request, env, user) {
        acked_at = NULL,
        updated_at = excluded.updated_at`,
   )
-    .bind(id, user.userId, deviceId, title, note, fireAt, repeat, tone, now)
+    .bind(id, user.userId, deviceId, title, note, fireAt, repeat, storedTone, now)
     .run();
 
   return jsonResponse({ ok: true, id }, 200, request, env);
@@ -571,9 +577,6 @@ async function countPendingRemindersForDevice(env, deviceId) {
 // ============================================================================
 
 // Eskalatsiya zaderzhek mezhdu popytkami (v minutax)
-const ESCALATION_DELAYS_MIN = [2, 5, 10, 20]; // posle 1-y, 2-y, 3-y, 4-y popytki
-const MAX_ATTEMPTS = 5;
-
 async function runScheduler(env) {
   const vapid = getVapidConfig(env);
 
@@ -624,9 +627,11 @@ async function runScheduler(env) {
 }
 
 async function processOneReminder(env, r, vapid, now) {
+  const plan = tonePlan(r.tone);
+  const maxAttempts = plan.maxAttempts;
   const attempt = (r.send_count || 0) + 1;
 
-  if (attempt > MAX_ATTEMPTS) {
+  if (attempt > maxAttempts) {
     await env.DB.prepare(
       `UPDATE reminders SET status = 'cancelled', updated_at = ?1 WHERE id = ?2`,
     )
@@ -653,7 +658,7 @@ async function processOneReminder(env, r, vapid, now) {
     return;
   }
 
-  const reminder = { id: r.id, title: r.title, note: r.note, tone: r.tone, fire_at: r.fire_at };
+  const reminder = { id: r.id, title: r.title, note: r.note, tone: plan.id, fire_at: r.fire_at };
 
   let lang = 'ru';
   let newsCategories = [];
@@ -673,7 +678,7 @@ async function processOneReminder(env, r, vapid, now) {
   } catch {}
 
   const pendingCount = await countPendingRemindersForUser(env, r.user_id);
-  const built = await buildPushBody(env, reminder, attempt, lang, now, MAX_ATTEMPTS, pendingCount, {
+  const built = await buildPushBody(env, reminder, attempt, lang, now, maxAttempts, pendingCount, {
     newsCategories,
     userId: r.user_id,
   });
@@ -681,7 +686,7 @@ async function processOneReminder(env, r, vapid, now) {
 
   if (env.TELEGRAM_BOT_TOKEN) {
     try {
-      await tgSendReminderToUser(env, r.user_id, reminder, built.text, attempt, MAX_ATTEMPTS, newsLine);
+      await tgSendReminderToUser(env, r.user_id, reminder, built.text, attempt, maxAttempts, newsLine);
     } catch (err) {
       console.warn('[tg] send failed for reminder', r.id, err?.message || err);
     }
@@ -700,14 +705,14 @@ async function processOneReminder(env, r, vapid, now) {
         body: built.text,
         newsLine: newsLine || undefined,
         attempt,
-        maxAttempts: MAX_ATTEMPTS,
+        maxAttempts,
         fireAt: r.fire_at,
-        tone: r.tone,
+        tone: plan.id,
         pendingCount,
         lang,
       },
       vapid,
-      { ttl: 60, urgency: 'high', topic: 'r-' + r.id },
+      { ttl: plan.ttl, urgency: plan.urgency, topic: 'r-' + r.id },
     );
 
     await env.DB.prepare(
@@ -745,7 +750,7 @@ async function processOneReminder(env, r, vapid, now) {
     return;
   }
 
-  if (attempt >= MAX_ATTEMPTS) {
+  if (attempt >= maxAttempts) {
     if (r.repeat && r.repeat !== 'none') {
       const nextFire = computeNextFireAt(r.fire_at, r.repeat, now);
       await env.DB.prepare(
@@ -770,7 +775,7 @@ async function processOneReminder(env, r, vapid, now) {
     return;
   }
 
-  const delayMin = ESCALATION_DELAYS_MIN[Math.min(attempt - 1, ESCALATION_DELAYS_MIN.length - 1)];
+  const delayMin = plan.delaysMin[Math.min(attempt - 1, plan.delaysMin.length - 1)];
   const nextAttemptAt = now + delayMin * 60_000;
 
   await env.DB.prepare(
