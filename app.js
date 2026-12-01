@@ -1485,6 +1485,12 @@ function closeComposer() {
 }
 
 async function deleteReminder(id) {
+  const r = state.reminders.find((x) => x.id === id);
+  const title = (r?.title || '').trim();
+  const msg = title
+    ? t('reminders.delete_confirm', { title })
+    : t('reminders.delete_confirm_plain');
+  if (!confirm(msg)) return;
   await db.delete(id);
   state.reminders = state.reminders.filter((r) => r.id !== id);
   await cancelLocalNotification(id);

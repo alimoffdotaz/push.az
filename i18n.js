@@ -65,6 +65,8 @@ const DICT = {
     'reminders.empty_hint': 'Нажми «Создать напоминание» — пуш придёт вовремя и каждый раз с другим текстом.',
     'reminders.archive': 'Архив',
     'reminders.delete': 'Удалить',
+    'reminders.delete_confirm': 'Удалить напоминание «{title}»?',
+    'reminders.delete_confirm_plain': 'Удалить это напоминание?',
 
     // Composer
     'composer.new': 'Новое напоминание',
@@ -308,6 +310,8 @@ const DICT = {
     'reminders.empty_hint': '"Xatırladıcı yarat"-a bas — push vaxtında və hər dəfə fərqli mətnlə gələcək.',
     'reminders.archive': 'Arxiv',
     'reminders.delete': 'Sil',
+    'reminders.delete_confirm': '«{title}» xatırladıcısı silinsin?',
+    'reminders.delete_confirm_plain': 'Bu xatırladıcı silinsin?',
 
     'composer.new': 'Yeni xatırladıcı',
     'composer.title_label': 'Ad',
@@ -535,6 +539,8 @@ const DICT = {
     'reminders.empty_hint': 'Tap "Create reminder" — push arrives on time, with a fresh text every time.',
     'reminders.archive': 'Archive',
     'reminders.delete': 'Delete',
+    'reminders.delete_confirm': 'Delete reminder “{title}”?',
+    'reminders.delete_confirm_plain': 'Delete this reminder?',
 
     'composer.new': 'New reminder',
     'composer.title_label': 'Title',
