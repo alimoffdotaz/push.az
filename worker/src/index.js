@@ -1,5 +1,6 @@
 import { sendWebPush } from './push.js';
 import { buildPushBody } from './ai.js';
+import { refreshNewsForActiveUsers } from './news.js';
 import {
   handleRegisterBegin,
   handleRegisterFinish,
@@ -568,6 +569,12 @@ const MAX_ATTEMPTS = 5;
 async function runScheduler(env) {
   const vapid = getVapidConfig(env);
 
+  try {
+    await refreshNewsForActiveUsers(env);
+  } catch (err) {
+    console.warn('[scheduler] news refresh', err?.message || err);
+  }
+
   if (vapid) {
     const now = Date.now();
     const dueRows = await env.DB.prepare(
@@ -635,19 +642,32 @@ async function processOneReminder(env, r, vapid, now) {
   const reminder = { id: r.id, title: r.title, note: r.note, tone: r.tone, fire_at: r.fire_at };
 
   let lang = 'ru';
+  let newsCategories = [];
   try {
-    const u = await env.DB.prepare(`SELECT lang FROM users WHERE id = ?1`)
+    const u = await env.DB.prepare(`SELECT lang, news_categories FROM users WHERE id = ?1`)
       .bind(r.user_id)
       .first();
     if (u?.lang) lang = u.lang;
+    if (u?.news_categories) {
+      try {
+        const p = JSON.parse(u.news_categories);
+        if (Array.isArray(p)) newsCategories = p;
+      } catch {
+        newsCategories = [];
+      }
+    }
   } catch {}
 
   const pendingCount = await countPendingRemindersForUser(env, r.user_id);
-  const built = await buildPushBody(env, reminder, attempt, lang, now, MAX_ATTEMPTS, pendingCount);
+  const built = await buildPushBody(env, reminder, attempt, lang, now, MAX_ATTEMPTS, pendingCount, {
+    newsCategories: attempt === 1 ? newsCategories : [],
+    userId: r.user_id,
+  });
+  const newsLine = built.newsLine || null;
 
   if (env.TELEGRAM_BOT_TOKEN) {
     try {
-      await tgSendReminderToUser(env, r.user_id, reminder, built.text, attempt, MAX_ATTEMPTS);
+      await tgSendReminderToUser(env, r.user_id, reminder, built.text, attempt, MAX_ATTEMPTS, newsLine);
     } catch (err) {
       console.warn('[tg] send failed for reminder', r.id, err?.message || err);
     }
@@ -664,6 +684,7 @@ async function processOneReminder(env, r, vapid, now) {
         reminderId: r.id,
         title: r.title,
         body: built.text,
+        newsLine: newsLine || undefined,
         attempt,
         maxAttempts: MAX_ATTEMPTS,
         fireAt: r.fire_at,

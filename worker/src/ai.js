@@ -1,6 +1,8 @@
 // Generator tekstov dlya anti-banner-blindness push notifications.
 // Podderzhka yazykov: ru (kirillitsa), az (Azerbaijani, latin), en (English).
 
+import { pickNewsLine } from './news.js';
+
 // ============================================================================
 // Shabloni-fallback po yazyku
 // ============================================================================
@@ -320,11 +322,18 @@ export async function buildPushBody(
   options = null,
 ) {
   const L = pickLang(lang);
+  const opts = options && typeof options === 'object' ? options : {};
+  const { newsCategories = [], userId = '' } = opts;
   let baseText = null;
   if (env.ENABLE_AI_GENERATION === 'true' && env.AI) {
     baseText = await generateAIText(env.AI, reminder, attempt, L);
   }
   if (!baseText) baseText = pickFallbackText(reminder, attempt, L);
   if (baseText.length > 180) baseText = baseText.slice(0, 177) + '…';
-  return { text: baseText, newsLine: null, challenge: null };
+
+  let newsLine = null;
+  if (Array.isArray(newsCategories) && newsCategories.length && userId) {
+    newsLine = await pickNewsLine(env, L, newsCategories, userId);
+  }
+  return { text: baseText, newsLine, challenge: null };
 }

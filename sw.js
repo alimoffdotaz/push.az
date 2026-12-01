@@ -1,6 +1,6 @@
 import { config } from '/db.js';
 
-const CACHE = 'push-az-v35';
+const CACHE = 'push-az-v36';
 const ASSETS = [
   '/',
   '/index.html',
@@ -103,8 +103,8 @@ const SW_I18N = {
     default_body: 'Пора!',
     default_notif_body: 'Уведомление',
     final_prefix: '🚨 ПОСЛЕДНИЙ ЗВОНОК — ',
-    news_line_prefix: 'Между делом:',
-    news_line_prefixes: ['Между делом:', 'К слову:', 'Коротко:', 'На заметку:'],
+    news_line_prefix: 'Сейчас:',
+    news_line_prefixes: ['Сейчас:'],
     action_open: 'Открыть и подтвердить',
     action_snooze: 'Отложить 10 мин',
   },
@@ -112,8 +112,8 @@ const SW_I18N = {
     default_body: 'Vaxtıdır!',
     default_notif_body: 'Bildiriş',
     final_prefix: '🚨 SON ZƏNG — ',
-    news_line_prefix: 'Qısa xəbər:',
-    news_line_prefixes: ['Qısa xəbər:', 'Qısaca:', 'Maraq üçün:', 'Qeyd:'],
+    news_line_prefix: 'İndi:',
+    news_line_prefixes: ['İndi:'],
     action_open: 'Aç və təsdiq et',
     action_snooze: '10 dəq təxirə',
   },
@@ -121,8 +121,8 @@ const SW_I18N = {
     default_body: 'Time!',
     default_notif_body: 'Notification',
     final_prefix: '🚨 FINAL CALL — ',
-    news_line_prefix: 'Quick read:',
-    news_line_prefixes: ['Quick read:', 'Side note:', 'FYI:', 'Tiny fact:'],
+    news_line_prefix: 'Now:',
+    news_line_prefixes: ['Now:'],
     action_open: 'Open and confirm',
     action_snooze: 'Snooze 10 min',
   },
@@ -245,6 +245,11 @@ self.addEventListener('push', (event) => {
   const { icon, badge, image } = pickNotificationVisuals(rKey, attempt, isFinal, urgent, data.tone);
 
   let composedBody = data.body || L.default_body;
+  const newsLine = typeof data.newsLine === 'string' ? data.newsLine.trim() : '';
+  if (isReminder && newsLine && attempt <= 1) {
+    const prefix = L.news_line_prefix || '';
+    composedBody = `${composedBody}\n${prefix ? prefix + ' ' : ''}${newsLine}`;
+  }
   if (composedBody.length > 420) {
     composedBody = composedBody.slice(0, 417) + '...';
   }
