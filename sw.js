@@ -1,6 +1,6 @@
 import { config } from '/db.js';
 
-const CACHE = 'push-az-v39';
+const CACHE = 'push-az-v40';
 const ASSETS = [
   '/',
   '/index.html',
@@ -261,7 +261,7 @@ self.addEventListener('push', (event) => {
 
   let composedBody = typeof data.body === 'string' ? data.body.trim() : '';
   const newsLine = typeof data.newsLine === 'string' ? data.newsLine.trim() : '';
-  if (isReminder && newsLine && attempt <= 1) {
+  if (isReminder && newsLine) {
     const prefix = L.news_line_prefix || '';
     composedBody = composedBody
       ? `${composedBody}\n${prefix ? prefix + ' ' : ''}${newsLine}`

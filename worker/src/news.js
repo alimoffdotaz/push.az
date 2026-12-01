@@ -49,6 +49,7 @@ const FEEDS = {
     { lang: 'en', source: 'BBC', url: 'https://feeds.bbci.co.uk/news/business/rss.xml' },
   ],
   world: [
+    { lang: 'ru', source: 'Interfax', url: 'https://www.interfax.ru/rss.asp' },
     { lang: 'ru', source: 'BBC', url: 'https://feeds.bbci.co.uk/russian/rss.xml' },
     { lang: 'en', source: 'BBC', url: 'https://feeds.bbci.co.uk/news/world/rss.xml' },
   ],
@@ -291,7 +292,6 @@ export async function refreshNewsForActiveUsers(env) {
       } catch {}
     }
     if (!cats.size) return;
-    await env.DB.prepare(`DELETE FROM news_cache WHERE source = 'Interfax'`).run();
     await refreshCategories(env, [...cats], Date.now());
     if (Math.random() < 0.05) {
       const now = Date.now();

@@ -129,7 +129,7 @@ const DICT = {
     'settings.save': 'Сохранить',
     'settings.news_title': 'Новости в пушах',
     'settings.news_hint':
-      'Отметь темы — к первому пушу напоминания добавим свежий заголовок из ленты (BBC, N+1, Habr и др.). Один заголовок, без повторов. Если свежего нет, строка не добавляется.',
+      'Отметь темы — к каждому пушу напоминания добавим свежий заголовок из ленты (BBC, Interfax, N+1 и др.). В каждом пуше другой. Если свежего нет, строка не добавляется.',
     'settings.news_aria': 'Темы новостей',
     'settings.news_cat.tech': 'Технологии',
     'settings.news_cat.science': 'Наука',
@@ -366,7 +366,7 @@ const DICT = {
     'settings.save': 'Yadda saxla',
     'settings.news_title': 'Pushda xəbərlər',
     'settings.news_hint':
-      'Mövzuları seç — xatırlatmanın ilk pushuna lentdən təzə başlıq əlavə olunur (BBC, N+1, Habr). Təkrar yoxdur. Təzə xəbər yoxdursa, sətir əlavə olunmur.',
+      'Mövzuları seç — hər xatırlatma pushuna lentdən təzə başlıq əlavə olunur (BBC, Interfax, N+1). Hər pushda başqa başlıq. Təzə xəbər yoxdursa, sətir əlavə olunmur.',
     'settings.news_aria': 'Xəbər mövzuları',
     'settings.news_cat.tech': 'Texnologiya',
     'settings.news_cat.science': 'Elm',
@@ -593,7 +593,7 @@ const DICT = {
     'settings.save': 'Save',
     'settings.news_title': 'News in notifications',
     'settings.news_hint':
-      'Pick topics and the first reminder push gets one fresh headline (BBC, N+1, Habr, and others). No repeats. If nothing new is available, the line is skipped.',
+      'Pick topics and every reminder push gets a fresh headline (BBC, Interfax, N+1, and others). Each push gets a different one. If nothing new is available, the line is skipped.',
     'settings.news_aria': 'News topics',
     'settings.news_cat.tech': 'Tech',
     'settings.news_cat.science': 'Science',

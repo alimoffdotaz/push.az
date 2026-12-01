@@ -674,7 +674,7 @@ async function processOneReminder(env, r, vapid, now) {
 
   const pendingCount = await countPendingRemindersForUser(env, r.user_id);
   const built = await buildPushBody(env, reminder, attempt, lang, now, MAX_ATTEMPTS, pendingCount, {
-    newsCategories: attempt === 1 ? newsCategories : [],
+    newsCategories,
     userId: r.user_id,
   });
   const newsLine = built.newsLine || null;
