@@ -1,6 +1,6 @@
 import { config } from '/db.js';
 
-const CACHE = 'push-az-v42';
+const CACHE = 'push-az-v43';
 const ASSETS = [
   '/',
   '/index.html',

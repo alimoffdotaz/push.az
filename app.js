@@ -1384,7 +1384,16 @@ function renderItem(r, isPast = false) {
   }
 
   applyTranslations(node);
-  node.querySelector('[data-action="delete"]').addEventListener('click', () => deleteReminder(r.id));
+  const openEdit = () => openComposer(r);
+  node.querySelector('.reminder-main')?.addEventListener('click', openEdit);
+  node.querySelector('[data-action="edit"]')?.addEventListener('click', (ev) => {
+    ev.stopPropagation();
+    openEdit();
+  });
+  node.querySelector('[data-action="delete"]').addEventListener('click', (ev) => {
+    ev.stopPropagation();
+    deleteReminder(r.id);
+  });
   const snoozeBtn = node.querySelector('[data-action="snooze"]');
   if (snoozeBtn) snoozeBtn.addEventListener('click', () => snoozeReminder(r.id, 10));
 
@@ -1423,29 +1432,31 @@ async function addReminder(e) {
     return;
   }
 
-  const reminder = {
-    id: uid(),
-    title,
-    note,
-    fireAt,
-    repeat,
-    tone,
-    createdAt: Date.now(),
-  };
+  const existing = editingId ? state.reminders.find((x) => x.id === editingId) : null;
+  const reminder = existing || { id: uid(), createdAt: Date.now() };
+  reminder.title = title;
+  reminder.note = note;
+  reminder.fireAt = fireAt;
+  reminder.repeat = repeat;
+  reminder.tone = tone;
+  reminder.status = 'active';
+  reminder.acked = false;
+  reminder.updatedAt = Date.now();
 
   try {
     await db.put(reminder);
-    state.reminders.push(reminder);
+    if (!existing) state.reminders.push(reminder);
     state.reminders.sort((a, b) => a.fireAt - b.fireAt);
     await scheduleLocalNotification(reminder);
     syncReminderToBackend(reminder);
     render();
     form.reset();
-    if (toneEl) toneEl.value = tone;
+    if (toneEl) toneEl.value = 'important';
     setMinDateTime();
+    const wasEdit = !!existing;
     closeComposer();
-    debugLog('addReminder ok', { id: reminder.id });
-    toast(t('toast.created'), 'success');
+    debugLog('addReminder ok', { id: reminder.id, edit: wasEdit });
+    toast(t(wasEdit ? 'toast.updated' : 'toast.created'), 'success');
   } catch (err) {
     console.error('addReminder', err);
     toast(t('err.generic', { err: err?.message || err }), 'error');
@@ -1453,11 +1464,42 @@ async function addReminder(e) {
 }
 
 const composerDialog = document.getElementById('composer-dialog');
+const composerTitleEl = document.getElementById('composer-title');
+const composerSubmitEl = document.getElementById('composer-submit-label');
+let editingId = null;
 
-function openComposer() {
+function setComposerMode(editing) {
+  const titleKey = editing ? 'composer.edit' : 'composer.new';
+  const submitKey = editing ? 'composer.save' : 'composer.submit';
+  if (composerTitleEl) {
+    composerTitleEl.setAttribute('data-i18n', titleKey);
+    composerTitleEl.textContent = t(titleKey);
+  }
+  if (composerSubmitEl) {
+    composerSubmitEl.setAttribute('data-i18n', submitKey);
+    composerSubmitEl.textContent = t(submitKey);
+  }
+}
+
+function openComposer(reminder) {
   if (!composerDialog) return;
+  const editing = !!(reminder && reminder.id);
+  editingId = editing ? reminder.id : null;
+  setComposerMode(editing);
   composerDialog.removeAttribute('hidden');
-  setMinDateTime();
+  if (editing) {
+    if (titleEl) titleEl.value = reminder.title || '';
+    if (noteEl) noteEl.value = reminder.note || '';
+    if (repeatEl) repeatEl.value = reminder.repeat || 'none';
+    if (toneEl) toneEl.value = normalizeTone(reminder.tone, 'important');
+    if (whenEl) whenEl.value = toLocalInputValue(new Date(reminder.fireAt));
+    setMinDateTime();
+  } else {
+    form?.reset();
+    if (toneEl) toneEl.value = 'important';
+    if (whenEl) whenEl.value = '';
+    setMinDateTime();
+  }
   if (typeof composerDialog.showModal === 'function') {
     try {
       composerDialog.showModal();
@@ -1473,6 +1515,8 @@ function openComposer() {
 }
 
 function closeComposer() {
+  editingId = null;
+  setComposerMode(false);
   if (!composerDialog) return;
   const nativeDialog =
     typeof composerDialog.showModal === 'function' && typeof composerDialog.close === 'function';

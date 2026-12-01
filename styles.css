@@ -480,6 +480,7 @@ html[data-theme="light"] .btn:hover {
 .reminder-main {
   flex: 1;
   min-width: 0;
+  cursor: pointer;
 }
 
 .reminder-header {

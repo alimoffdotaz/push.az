@@ -64,12 +64,14 @@ const DICT = {
     'reminders.empty_title': 'Пока пусто',
     'reminders.empty_hint': 'Нажми «Создать напоминание» — пуш придёт вовремя и каждый раз с другим текстом.',
     'reminders.archive': 'Архив',
+    'reminders.edit': 'Изменить',
     'reminders.delete': 'Удалить',
     'reminders.delete_confirm': 'Удалить напоминание «{title}»?',
     'reminders.delete_confirm_plain': 'Удалить это напоминание?',
 
     // Composer
     'composer.new': 'Новое напоминание',
+    'composer.edit': 'Изменить напоминание',
     'composer.title_label': 'Название',
     'composer.title_ph': 'Например: Принять лекарство',
     'composer.note_label': 'Заметка (необязательно)',
@@ -86,6 +88,7 @@ const DICT = {
     'composer.tone.critical': '‼️ Очень важное — чаще и не смахнуть',
     'composer.cancel': 'Отмена',
     'composer.submit': 'Создать',
+    'composer.save': 'Сохранить',
 
     // Repeat tags
     'repeat.daily': 'каждый день',
@@ -214,6 +217,7 @@ const DICT = {
 
     // Toasts
     'toast.created': 'Напоминание создано',
+    'toast.updated': 'Напоминание обновлено',
     'toast.deleted': 'Удалено',
     'toast.snoozed': 'Отложено на {n} мин',
     'toast.done': 'Выполнено ✓',
@@ -307,11 +311,13 @@ const DICT = {
     'reminders.empty_title': 'Hələ boşdur',
     'reminders.empty_hint': '"Xatırladıcı yarat"-a bas — push vaxtında və hər dəfə fərqli mətnlə gələcək.',
     'reminders.archive': 'Arxiv',
+    'reminders.edit': 'Dəyiş',
     'reminders.delete': 'Sil',
     'reminders.delete_confirm': '«{title}» xatırladıcısı silinsin?',
     'reminders.delete_confirm_plain': 'Bu xatırladıcı silinsin?',
 
     'composer.new': 'Yeni xatırladıcı',
+    'composer.edit': 'Xatırladıcını dəyiş',
     'composer.title_label': 'Ad',
     'composer.title_ph': 'Məsələn: Dərman qəbul et',
     'composer.note_label': 'Qeyd (məcburi deyil)',
@@ -328,6 +334,7 @@ const DICT = {
     'composer.tone.critical': '‼️ Çox vacib — daha tez və sürüşdürmək olmur',
     'composer.cancel': 'İmtina',
     'composer.submit': 'Yarat',
+    'composer.save': 'Saxla',
 
     'repeat.daily': 'gündəlik',
     'repeat.weekly': 'həftəlik',
@@ -446,6 +453,7 @@ const DICT = {
     'err.generic': 'Xəta: {err}',
 
     'toast.created': 'Xatırladıcı yaradıldı',
+    'toast.updated': 'Xatırladıcı yeniləndi',
     'toast.deleted': 'Silindi',
     'toast.snoozed': '{n} dəq təxirə salındı',
     'toast.done': 'Edildi ✓',
@@ -534,11 +542,13 @@ const DICT = {
     'reminders.empty_title': 'Nothing yet',
     'reminders.empty_hint': 'Tap "Create reminder" — push arrives on time, with a fresh text every time.',
     'reminders.archive': 'Archive',
+    'reminders.edit': 'Edit',
     'reminders.delete': 'Delete',
     'reminders.delete_confirm': 'Delete reminder “{title}”?',
     'reminders.delete_confirm_plain': 'Delete this reminder?',
 
     'composer.new': 'New reminder',
+    'composer.edit': 'Edit reminder',
     'composer.title_label': 'Title',
     'composer.title_ph': 'Example: Take meds',
     'composer.note_label': 'Note (optional)',
@@ -555,6 +565,7 @@ const DICT = {
     'composer.tone.critical': '‼️ Critical — sooner, and cannot be dismissed',
     'composer.cancel': 'Cancel',
     'composer.submit': 'Create',
+    'composer.save': 'Save',
 
     'repeat.daily': 'daily',
     'repeat.weekly': 'weekly',
@@ -673,6 +684,7 @@ const DICT = {
     'err.generic': 'Error: {err}',
 
     'toast.created': 'Reminder created',
+    'toast.updated': 'Reminder updated',
     'toast.deleted': 'Deleted',
     'toast.snoozed': 'Snoozed for {n} min',
     'toast.done': 'Done ✓',
