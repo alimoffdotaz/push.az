@@ -794,6 +794,23 @@ html[data-theme="light"] .pill-warning {
   box-shadow: 0 28px 64px -16px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(45, 212, 191, 0.06);
 }
 
+/* Tall settings sheet: stay centered and below the iOS status bar. */
+.settings-dialog {
+  position: fixed;
+  inset: auto;
+  top: max(12px, env(safe-area-inset-top, 0px));
+  left: 50%;
+  right: auto;
+  bottom: auto;
+  transform: translateX(-50%);
+  margin: 0;
+  width: min(440px, calc(100vw - 24px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
+  max-height: calc(
+    100dvh - max(12px, env(safe-area-inset-top, 0px)) - max(12px, env(safe-area-inset-bottom, 0px))
+  );
+  overflow: hidden;
+}
+
 html[data-theme="light"] .settings-dialog,
 html[data-theme="light"] .composer-dialog {
   box-shadow: 0 28px 64px -16px rgba(15, 23, 42, 0.12), 0 0 0 1px rgba(13, 148, 136, 0.1);
@@ -844,6 +861,10 @@ html[data-theme="light"] .composer-dialog {
   flex-direction: column;
   gap: 14px;
   padding: 20px;
+  max-height: inherit;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
 }
 
 .settings-news {
@@ -900,6 +921,12 @@ html[data-theme="light"] .composer-dialog {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  margin: -20px -20px 0;
+  padding: 16px 16px 12px 20px;
+  background: var(--dialog-surface-top);
 }
 
 .settings-header h3 {
