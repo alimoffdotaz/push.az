@@ -137,18 +137,25 @@ async function sendWeb(env, vapid, userId, lang, copy) {
     .all();
   let web = 0;
   for (const d of devicesRows.results || []) {
-    const result = await sendWebPush(
-      { endpoint: d.endpoint, p256dh: d.p256dh, auth: d.auth },
-      {
-        type: 'asma',
-        title: copy.title,
-        body: copy.body,
-        lang: lang || 'ru',
-        url: '/',
-      },
-      vapid,
-      { ttl: 60 * 60 * 12, urgency: 'normal', topic: `asma-${userId.slice(0, 8)}` },
-    );
+    let result;
+    try {
+      result = await sendWebPush(
+        { endpoint: d.endpoint, p256dh: d.p256dh, auth: d.auth },
+        {
+          type: 'asma',
+          title: copy.title,
+          body: copy.body,
+          lang: lang || 'ru',
+          url: '/',
+        },
+        vapid,
+        { ttl: 60 * 60 * 12, urgency: 'normal', topic: `asma-${userId.slice(0, 8)}` },
+      );
+    } catch (err) {
+      // A bad key or a network error must not skip the other devices or Telegram.
+      console.warn('[asma] web', err?.message || err);
+      continue;
+    }
     if (result.gone) {
       await env.DB.prepare(`UPDATE devices SET revoked_at = ?1 WHERE id = ?2`)
         .bind(Date.now(), d.id)
@@ -185,15 +192,18 @@ export async function runAsmaScheduler(env, vapid, sendTelegramFn) {
       const index = ((zoned.dayNumber % ASMA.length) + ASMA.length) % ASMA.length;
       const lang = u.lang || 'ru';
       const copy = buildAsmaMessage(index, lang);
-      await sendWeb(env, vapid, u.id, lang, copy);
+      const web = await sendWeb(env, vapid, u.id, lang, copy);
+      let tg = 0;
       if (typeof sendTelegramFn === 'function') {
         try {
-          await sendTelegramFn(env, u.id, copy.title, copy.body);
+          const tgResult = await sendTelegramFn(env, u.id, copy.title, copy.body);
+          tg = Number(tgResult?.sent) || 0;
         } catch (err) {
           console.warn('[asma] tg', err?.message || err);
         }
       }
-      await markSent(env, u.id, zoned.dateKey, index, nowMs);
+      // The send window is only two minutes. Recording a miss as sent drops the name for the day.
+      if (web + tg > 0) await markSent(env, u.id, zoned.dateKey, index, nowMs);
     } catch (err) {
       console.warn('[asma] user', u.id, err?.message || err);
     }
