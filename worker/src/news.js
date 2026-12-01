@@ -45,7 +45,7 @@ const FEEDS = {
     { lang: 'en', source: 'BBC', url: 'https://feeds.bbci.co.uk/news/entertainment_and_arts/rss.xml' },
   ],
   business: [
-    { lang: 'ru', source: 'Interfax', url: 'https://www.interfax.ru/rss.asp' },
+    { lang: 'ru', source: 'Коммерсантъ', url: 'https://www.kommersant.ru/RSS/section-economics.xml' },
     { lang: 'en', source: 'BBC', url: 'https://feeds.bbci.co.uk/news/business/rss.xml' },
   ],
   world: [
@@ -53,6 +53,11 @@ const FEEDS = {
     { lang: 'en', source: 'BBC', url: 'https://feeds.bbci.co.uk/news/world/rss.xml' },
   ],
 };
+
+function isHarshHeadline(title) {
+  const s = String(title || '').toLowerCase();
+  return /бпла|беспилот|дрон|ракет|обстрел|взрыв|погиб|убит|убий|теракт|военн|войн|фронт|артил|санкц|airstrike|missile|drone|killed|troops|shelling|invasion/.test(s);
+}
 
 function hash32(s) {
   let h = 0;
@@ -123,7 +128,7 @@ export function parseFeedItems(xml, fallbackSource) {
   const out = [];
   for (const block of chunks) {
     const title = tagText(block, 'title');
-    if (!title || title.length < 12) continue;
+    if (!title || title.length < 12 || isHarshHeadline(title)) continue;
     const url = extractLink(block);
     const published =
       parseTime(tagText(block, 'pubDate')) ||
@@ -262,9 +267,10 @@ async function pickFromCache(env, userId, langs, categoryIds, now, maxAgeMs) {
          SELECT 1 FROM news_sent s WHERE s.user_id = ? AND s.item_id = c.id
        )
      ORDER BY CASE c.lang ${langOrder} ELSE 9 END, c.published_at DESC
-     LIMIT 1`;
-  const row = await env.DB.prepare(sql).bind(...cats, ...useLangs, now - maxAgeMs, userId).first();
-  return row || null;
+     LIMIT 30`;
+  const rows = await env.DB.prepare(sql).bind(...cats, ...useLangs, now - maxAgeMs, userId).all();
+  const list = rows.results || [];
+  return list.find((row) => !isHarshHeadline(row.title)) || null;
 }
 
 async function markSent(env, userId, id, now) {
@@ -291,6 +297,7 @@ export async function refreshNewsForActiveUsers(env) {
       } catch {}
     }
     if (!cats.size) return;
+    await env.DB.prepare(`DELETE FROM news_cache WHERE source = 'Interfax'`).run();
     await refreshCategories(env, [...cats], Date.now());
     if (Math.random() < 0.05) {
       const now = Date.now();
