@@ -1,3 +1,4 @@
+import { clampWhenInput, resolveFireAt, toLocalInputValue } from '/composer-time.mjs';
 import { db, config } from '/db.js';
 import {
   t,
@@ -177,34 +178,11 @@ function relativeClass(ts) {
   return '';
 }
 
-function toLocalInputValue(date) {
-  const pad = (n) => String(n).padStart(2, '0');
-  return (
-    date.getFullYear() + '-' +
-    pad(date.getMonth() + 1) + '-' +
-    pad(date.getDate()) + 'T' +
-    pad(date.getHours()) + ':' +
-    pad(date.getMinutes())
-  );
-}
-
-function setMinDateTime() {
+function setMinDateTime(opts = {}) {
   if (!whenEl) return;
-  const now = new Date();
-  now.setSeconds(0, 0);
-  const minStr = toLocalInputValue(now);
-  whenEl.min = minStr;
-  const cur = whenEl.value;
-  if (!cur) {
-    const suggested = new Date(now.getTime() + 5 * 60000);
-    whenEl.value = toLocalInputValue(suggested);
-    return;
-  }
-  // Строка ISO-подобного локального времени сравнивается лексикографически с min.
-  if (cur < minStr) {
-    const bump = new Date(now.getTime() + 60000);
-    whenEl.value = toLocalInputValue(bump);
-  }
+  const next = clampWhenInput(whenEl.value, Date.now(), !!opts.preserveExisting);
+  whenEl.min = next.min;
+  if (next.value !== whenEl.value) whenEl.value = next.value;
 }
 
 function nextFireAt(reminder) {
@@ -1403,7 +1381,7 @@ function renderItem(r, isPast = false) {
 async function addReminder(e) {
   e.preventDefault();
   debugLog('addReminder start', { when: whenEl?.value, titleLen: (titleEl?.value || '').length });
-  setMinDateTime();
+  setMinDateTime({ preserveExisting: !!editingId });
   if (form && typeof form.reportValidity === 'function' && !form.reportValidity()) {
     debugLog('addReminder aborted: reportValidity');
     return;
@@ -1422,7 +1400,7 @@ async function addReminder(e) {
     return;
   }
 
-  const fireAt = new Date(whenStr).getTime();
+  const fireAt = resolveFireAt(whenStr, editingId ? editingFireAt : null);
   if (isNaN(fireAt)) {
     toast(t('toast.bad_date'), 'error');
     return;
@@ -1467,6 +1445,7 @@ const composerDialog = document.getElementById('composer-dialog');
 const composerTitleEl = document.getElementById('composer-title');
 const composerSubmitEl = document.getElementById('composer-submit-label');
 let editingId = null;
+let editingFireAt = null;
 
 function setComposerMode(editing) {
   const titleKey = editing ? 'composer.edit' : 'composer.new';
@@ -1485,6 +1464,7 @@ function openComposer(reminder) {
   if (!composerDialog) return;
   const editing = !!(reminder && reminder.id);
   editingId = editing ? reminder.id : null;
+  editingFireAt = editing ? reminder.fireAt : null;
   setComposerMode(editing);
   composerDialog.removeAttribute('hidden');
   if (editing) {
@@ -1493,7 +1473,7 @@ function openComposer(reminder) {
     if (repeatEl) repeatEl.value = reminder.repeat || 'none';
     if (toneEl) toneEl.value = normalizeTone(reminder.tone, 'important');
     if (whenEl) whenEl.value = toLocalInputValue(new Date(reminder.fireAt));
-    setMinDateTime();
+    setMinDateTime({ preserveExisting: true });
   } else {
     form?.reset();
     if (toneEl) toneEl.value = 'important';
@@ -1516,6 +1496,7 @@ function openComposer(reminder) {
 
 function closeComposer() {
   editingId = null;
+  editingFireAt = null;
   setComposerMode(false);
   if (!composerDialog) return;
   const nativeDialog =
