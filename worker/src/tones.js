@@ -15,6 +15,16 @@ export function normalizeTone(tone, fallback = 'important') {
   return fallback;
 }
 
+/** Title/note edits and background resync must not restart an in-progress push. */
+export function sameReminderSchedule(existing, next) {
+  if (!existing || !next) return false;
+  const fireAt = Number(next.fireAt);
+  const prevFire = Number(existing.fire_at);
+  if (!Number.isFinite(fireAt) || !Number.isFinite(prevFire) || prevFire !== fireAt) return false;
+  if ((existing.repeat || 'none') !== next.repeat) return false;
+  return normalizeTone(existing.tone, 'normal') === normalizeTone(next.tone, 'normal');
+}
+
 export function tonePlan(tone) {
   const id = normalizeTone(tone);
   if (id === 'critical') {
