@@ -1,5 +1,12 @@
 import { sendWebPush } from './push.js';
 import { normalizeTone, tonePlan } from './tones.js';
+import {
+  cancelStaleAttempt,
+  deferWithoutDevice,
+  escalationProgress,
+  markMissed,
+  repeatRollover,
+} from './reminder-progress.js';
 import { buildPushBody } from './ai.js';
 import { refreshNewsForActiveUsers } from './news.js';
 import {
@@ -632,11 +639,8 @@ async function processOneReminder(env, r, vapid, now) {
   const attempt = (r.send_count || 0) + 1;
 
   if (attempt > maxAttempts) {
-    await env.DB.prepare(
-      `UPDATE reminders SET status = 'cancelled', updated_at = ?1 WHERE id = ?2`,
-    )
-      .bind(now, r.id)
-      .run();
+    const cancel = cancelStaleAttempt(now, r.id, r.updated_at);
+    await env.DB.prepare(cancel.sql).bind(...cancel.params).run();
     return;
   }
 
@@ -649,12 +653,9 @@ async function processOneReminder(env, r, vapid, now) {
   const devices = devicesRows.results || [];
 
   if (!devices.length) {
-    // Net device'ev — prosto prodvigayem next_attempt, chtoby ne lomat' schedule (ili otmenyayem)
-    await env.DB.prepare(
-      `UPDATE reminders SET next_attempt_at = ?1, updated_at = ?2 WHERE id = ?3`,
-    )
-      .bind(now + 60 * 60_000, now, r.id) // retray cherez chas
-      .run();
+    // Net device'ev — prodvigayem next_attempt, no ne poverkh ack/snooze.
+    const defer = deferWithoutDevice(now + 60 * 60_000, now, r.id, r.updated_at);
+    await env.DB.prepare(defer.sql).bind(...defer.params).run();
     return;
   }
 
@@ -753,24 +754,15 @@ async function processOneReminder(env, r, vapid, now) {
   if (attempt >= maxAttempts) {
     if (r.repeat && r.repeat !== 'none') {
       const nextFire = computeNextFireAt(r.fire_at, r.repeat, now);
-      await env.DB.prepare(
-        `UPDATE reminders
-         SET fire_at = ?1, next_attempt_at = ?1, send_count = 0, last_sent_at = ?2, updated_at = ?2
-         WHERE id = ?3`,
-      )
-        .bind(nextFire, now, r.id)
-        .run();
+      const roll = repeatRollover(nextFire, now, r.id, r.updated_at);
+      await env.DB.prepare(roll.sql).bind(...roll.params).run();
     } else {
       // Propushchen: ne gasim reminder, a perevodim v 'missed'. Scheduler
       // ego bolshe ne dyornet (status != 'active'), no /api/reminders otdast,
       // i pri otkrytii PWA force-takeover zastavit polzovatelya podtverdit'.
-      await env.DB.prepare(
-        `UPDATE reminders
-         SET status = 'missed', send_count = ?1, last_sent_at = ?2, updated_at = ?2
-         WHERE id = ?3`,
-      )
-        .bind(attempt, now, r.id)
-        .run();
+      // Ne trogaem ryad, esli za vremya otpravki polzovatel' uzhe nazhal Gotovo.
+      const missed = markMissed(attempt, now, r.id, r.updated_at);
+      await env.DB.prepare(missed.sql).bind(...missed.params).run();
     }
     return;
   }
@@ -778,13 +770,8 @@ async function processOneReminder(env, r, vapid, now) {
   const delayMin = plan.delaysMin[Math.min(attempt - 1, plan.delaysMin.length - 1)];
   const nextAttemptAt = now + delayMin * 60_000;
 
-  await env.DB.prepare(
-    `UPDATE reminders
-     SET send_count = ?1, last_sent_at = ?2, next_attempt_at = ?3, updated_at = ?2
-     WHERE id = ?4`,
-  )
-    .bind(attempt, now, nextAttemptAt, r.id)
-    .run();
+  const progress = escalationProgress(attempt, now, nextAttemptAt, r.id, r.updated_at);
+  await env.DB.prepare(progress.sql).bind(...progress.params).run();
 }
 
 // ============================================================================
