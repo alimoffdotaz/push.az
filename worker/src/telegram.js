@@ -1,6 +1,8 @@
 // Telegram bot integration.
 // Docs: https://core.telegram.org/bots/api
 
+import { nextFireAfterAck } from './repeat.js';
+
 const TG_API = 'https://api.telegram.org';
 
 // ============================================================================
@@ -606,12 +608,14 @@ async function ackReminderFromTelegram(env, userId, reminderId) {
 
   const now = Date.now();
   if (reminder.repeat && reminder.repeat !== 'none') {
-    const nextFire = computeNextFireAt(reminder.fire_at, reminder.repeat, now);
-    await env.DB.prepare(
-      `UPDATE reminders
-       SET fire_at = ?1, next_attempt_at = ?1, send_count = 0, last_sent_at = NULL, status = 'active', acked_at = NULL, updated_at = ?2
-       WHERE id = ?3`,
-    ).bind(nextFire, now, reminderId).run();
+    const nextFire = nextFireAfterAck(reminder, now);
+    if (nextFire !== Number(reminder.fire_at)) {
+      await env.DB.prepare(
+        `UPDATE reminders
+         SET fire_at = ?1, next_attempt_at = ?1, send_count = 0, last_sent_at = NULL, status = 'active', acked_at = NULL, updated_at = ?2
+         WHERE id = ?3`,
+      ).bind(nextFire, now, reminderId).run();
+    }
     return;
   }
 
@@ -635,19 +639,6 @@ async function snoozeReminderFromTelegram(env, userId, reminderId, minutes) {
      SET fire_at = ?1, next_attempt_at = ?1, send_count = 0, last_sent_at = NULL, status = 'active', acked_at = NULL, updated_at = ?2
      WHERE id = ?3`,
   ).bind(nextFire, now, reminderId).run();
-}
-
-function computeNextFireAt(currentFireAt, repeat, now) {
-  let next = currentFireAt;
-  while (next <= now) {
-    const nd = new Date(next);
-    if (repeat === 'daily') nd.setDate(nd.getDate() + 1);
-    else if (repeat === 'weekly') nd.setDate(nd.getDate() + 7);
-    else if (repeat === 'monthly') nd.setMonth(nd.getMonth() + 1);
-    else break;
-    next = nd.getTime();
-  }
-  return next;
 }
 
 // ============================================================================
