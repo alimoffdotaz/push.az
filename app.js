@@ -1,3 +1,4 @@
+import { challengeAnswer, challengeGuess } from '/challenge-letters.js';
 import { db, config } from '/db.js';
 import {
   t,
@@ -1665,27 +1666,6 @@ function hideTakeover() {
 
 const CHALLENGE_LETTER_COUNT = 3;
 
-/** Pervyye N bukv iz nazvaniya (Unicode \p{L}), lower case. Pustaya stroka esli bukv net. */
-function letterAnswerFromTitle(title) {
-  const out = [];
-  for (const ch of String(title || '').normalize('NFC').trim()) {
-    if (/\p{L}/u.test(ch)) out.push(ch.toLocaleLowerCase('und'));
-    if (out.length >= CHALLENGE_LETTER_COUNT) break;
-  }
-  if (out.length === 0) return null;
-  return out.join('');
-}
-
-/** Iz vvoda polzovatelya — tol'ko bukvy, ne boleye maxLen. */
-function letterPrefixFromUserInput(raw, maxLen) {
-  const out = [];
-  for (const ch of String(raw || '').normalize('NFC')) {
-    if (/\p{L}/u.test(ch)) out.push(ch.toLocaleLowerCase('und'));
-    if (out.length >= maxLen) break;
-  }
-  return out.join('');
-}
-
 function setTakeoverChallengeHint(wrongAttempt) {
   if (wrongAttempt) {
     takeoverChallengeHint.textContent = t('takeover.wrong');
@@ -1734,16 +1714,16 @@ function renderDigitChallenge(wrongAttempt) {
 }
 
 function renderLetterChallenge(title, wrongAttempt) {
-  const answer = letterAnswerFromTitle(title);
+  const answer = challengeAnswer(title, CHALLENGE_LETTER_COUNT);
   if (!answer) {
     renderDigitChallenge(wrongAttempt);
     return;
   }
   takeoverEl.dataset.challengeMode = 'letters';
-  takeoverEl.dataset.challengeAnswer = answer;
+  takeoverEl.dataset.challengeAnswer = answer.text;
   delete takeoverEl.dataset.correctDigit;
 
-  takeoverChallengePrompt.innerHTML = t('takeover.challenge_letters_html', { n: answer.length });
+  takeoverChallengePrompt.innerHTML = t('takeover.challenge_letters_html', { n: answer.count });
   takeoverChallengeButtons.className = 'takeover-challenge-buttons takeover-challenge-form';
   takeoverChallengeButtons.innerHTML = '';
 
@@ -1766,8 +1746,8 @@ function renderLetterChallenge(title, wrongAttempt) {
   takeoverChallengeButtons.appendChild(btn);
 
   const tryLetters = async () => {
-    const guess = letterPrefixFromUserInput(inp.value, answer.length);
-    if (guess === answer) {
+    const guess = challengeGuess(inp.value, answer.count);
+    if (guess === answer.text) {
       if (navigator.vibrate) { try { navigator.vibrate(60); } catch {} }
       await takeoverConfirmDone();
       return;

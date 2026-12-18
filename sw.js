@@ -1,11 +1,12 @@
 import { config } from '/db.js';
 
-const CACHE = 'push-az-v43';
+const CACHE = 'push-az-v44';
 const ASSETS = [
   '/',
   '/index.html',
   '/styles.css',
   '/app.js',
+  '/challenge-letters.js',
   '/db.js',
   '/i18n.js',
   '/manifest.webmanifest',
