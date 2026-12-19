@@ -1,4 +1,5 @@
 import { db, config } from '/db.js';
+import { localStateAfterDone } from '/reminder-ack.js';
 import {
   t,
   getLang,
@@ -1166,15 +1167,30 @@ async function syncDeleteReminderToBackend(id) {
 }
 
 async function syncAckToBackend(reminderId, action = 'done', minutes = 10) {
-  if (!state.workerUrl) return;
+  if (!state.workerUrl) return null;
   try {
-    await api('/api/ack', {
+    return await api('/api/ack', {
       method: 'POST',
       body: { reminderId, action, minutes },
     });
   } catch (err) {
     console.warn('sync ack failed:', err);
+    return null;
   }
+}
+
+async function applyLocalDone(reminder, ack) {
+  const next = localStateAfterDone(reminder, ack);
+  if (next.action === 'reschedule') {
+    Object.assign(reminder, next.reminder);
+    await db.put(reminder);
+    state.reminders.sort((a, b) => a.fireAt - b.fireAt);
+    await scheduleLocalNotification(reminder);
+    return;
+  }
+  await db.delete(reminder.id);
+  state.reminders = state.reminders.filter((x) => x.id !== reminder.id);
+  await cancelLocalNotification(reminder.id);
 }
 
 async function syncAllReminders() {
@@ -1822,10 +1838,10 @@ async function takeoverConfirmDone() {
     // Vazhno: snachala ack na backend (sinkhrоnно), chtoby server
     // perevyol status v 'acked' i ne otdaval reminder v syncAllReminders
     // obratno s overdue fire_at \u2014 inache takeover pokazhetsya snova.
-    try { await syncAckToBackend(id, 'done'); } catch {}
-    await db.delete(id);
-    state.reminders = state.reminders.filter((x) => x.id !== id);
-    await cancelLocalNotification(id);
+    // Repeating reminders stay in the list and move to the next occurrence.
+    let ack = null;
+    try { ack = await syncAckToBackend(id, 'done'); } catch {}
+    await applyLocalDone(r, ack);
     render();
     toast(t('toast.done'), 'success');
   }
@@ -2050,9 +2066,13 @@ function handleURLAction() {
   if (params.get('action') === 'ack') {
     const id = params.get('id');
     if (id) {
-      syncAckToBackend(id, 'done');
-      db.delete(id).then(() => {
-        state.reminders = state.reminders.filter((r) => r.id !== id);
+      const reminder = state.reminders.find((r) => r.id === id);
+      Promise.resolve(syncAckToBackend(id, 'done')).then(async (ack) => {
+        if (reminder) await applyLocalDone(reminder, ack);
+        else {
+          await db.delete(id);
+          state.reminders = state.reminders.filter((r) => r.id !== id);
+        }
         render();
       });
     }
