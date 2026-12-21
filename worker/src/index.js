@@ -1,5 +1,5 @@
 import { sendWebPush } from './push.js';
-import { normalizeTone, tonePlan } from './tones.js';
+import { normalizeTone, sameReminderSchedule, tonePlan } from './tones.js';
 import { buildPushBody } from './ai.js';
 import { refreshNewsForActiveUsers } from './news.js';
 import {
@@ -391,10 +391,14 @@ async function handleUpsertReminder(request, env, user) {
   if (!storedTone) {
     return jsonResponse({ error: 'invalid tone' }, 400, request, env);
   }
+  const fireAtMs = Number(fireAt);
+  if (!Number.isFinite(fireAtMs)) {
+    return jsonResponse({ error: 'invalid fireAt' }, 400, request, env);
+  }
 
   // Yesli updateim — proverim vladel'tsa
   const existing = await env.DB.prepare(
-    `SELECT user_id FROM reminders WHERE id = ?1`,
+    `SELECT user_id, fire_at, repeat, tone FROM reminders WHERE id = ?1`,
   )
     .bind(id)
     .first();
@@ -403,25 +407,50 @@ async function handleUpsertReminder(request, env, user) {
   }
 
   const now = Date.now();
+  // Tekst i povtornaya sinhronizatsiya ne sbrasivayut uzhe idushchuyu dosylku.
+  // Novoye vremya, povtor ili nastaichivost' — eto novyy tsikl.
+  if (
+    existing &&
+    sameReminderSchedule(existing, { fireAt: fireAtMs, repeat, tone: storedTone })
+  ) {
+    await env.DB.prepare(
+      `UPDATE reminders
+       SET user_id = ?1, title = ?2, note = ?3, tone = ?4, updated_at = ?5
+       WHERE id = ?6`,
+    )
+      .bind(user.userId, title, note, storedTone, now, id)
+      .run();
+    return jsonResponse({ ok: true, id }, 200, request, env);
+  }
+
+  if (existing) {
+    await env.DB.prepare(
+      `UPDATE reminders
+       SET user_id = ?1,
+           title = ?2,
+           note = ?3,
+           fire_at = ?4,
+           repeat = ?5,
+           tone = ?6,
+           status = 'active',
+           send_count = 0,
+           last_sent_at = NULL,
+           next_attempt_at = ?4,
+           acked_at = NULL,
+           updated_at = ?7
+       WHERE id = ?8`,
+    )
+      .bind(user.userId, title, note, fireAtMs, repeat, storedTone, now, id)
+      .run();
+    return jsonResponse({ ok: true, id }, 200, request, env);
+  }
+
   await env.DB.prepare(
     `INSERT INTO reminders
       (id, user_id, device_id, title, note, fire_at, repeat, tone, status, send_count, next_attempt_at, created_at, updated_at)
-     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 'active', 0, ?6, ?9, ?9)
-     ON CONFLICT(id) DO UPDATE SET
-       user_id = excluded.user_id,
-       title = excluded.title,
-       note = excluded.note,
-       fire_at = excluded.fire_at,
-       repeat = excluded.repeat,
-       tone = excluded.tone,
-       status = 'active',
-       send_count = 0,
-       last_sent_at = NULL,
-       next_attempt_at = excluded.fire_at,
-       acked_at = NULL,
-       updated_at = excluded.updated_at`,
+     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 'active', 0, ?6, ?9, ?9)`,
   )
-    .bind(id, user.userId, deviceId, title, note, fireAt, repeat, storedTone, now)
+    .bind(id, user.userId, deviceId, title, note, fireAtMs, repeat, storedTone, now)
     .run();
 
   return jsonResponse({ ok: true, id }, 200, request, env);
