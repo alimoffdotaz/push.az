@@ -31,6 +31,7 @@ import {
   runNamazScheduler,
 } from './namaz.js';
 import { handleSetAsma, runAsmaScheduler } from './asma.js';
+import { ensureDeviceRow, restoreUnsentReminderSchedule } from './devices.js';
 
 // ============================================================================
 // Glavnyy Worker entry point
@@ -326,6 +327,8 @@ async function handleSubscribe(request, env, user) {
     )
     .run();
 
+  await restoreUnsentReminderSchedule(env.DB, user.userId, now);
+
   return jsonResponse({ ok: true, deviceId }, 200, request, env);
 }
 
@@ -403,6 +406,12 @@ async function handleUpsertReminder(request, env, user) {
   }
 
   const now = Date.now();
+  await ensureDeviceRow(env.DB, {
+    deviceId,
+    userId: user.userId,
+    userAgent: request.headers.get('User-Agent') || '',
+    now,
+  });
   await env.DB.prepare(
     `INSERT INTO reminders
       (id, user_id, device_id, title, note, fire_at, repeat, tone, status, send_count, next_attempt_at, created_at, updated_at)
