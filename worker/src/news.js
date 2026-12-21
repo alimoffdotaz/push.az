@@ -254,7 +254,7 @@ async function pickFromCache(env, userId, langs, categoryIds, now, maxAgeMs) {
   const catPh = cats.map(() => '?').join(',');
   const langPh = useLangs.map(() => '?').join(',');
   const langOrder = useLangs.map((l, i) => `WHEN '${l}' THEN ${i}`).join(' ');
-  const sql = `SELECT c.id, c.title, c.source, c.lang, c.published_at
+  const sql = `SELECT c.id, c.title, c.source, c.url, c.lang, c.published_at
      FROM news_cache c
      WHERE c.category IN (${catPh})
        AND c.lang IN (${langPh})
@@ -317,7 +317,11 @@ export async function pickNewsLine(env, lang, categoryIds, userId) {
     if (!row) row = await pickFromCache(env, userId, langs, arr, now, MAX_AGE_MS);
     if (!row) return null;
     await markSent(env, userId, row.id, now);
-    return formatLine(row.title, row.source);
+    const url = String(row.url || '').trim();
+    return {
+      line: formatLine(row.title, row.source),
+      url: /^https?:\/\//i.test(url) ? url.slice(0, 500) : '',
+    };
   } catch (err) {
     console.warn('[news] pick', err?.message || err);
     return null;

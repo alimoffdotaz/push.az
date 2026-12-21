@@ -42,6 +42,7 @@ const BOT_I18N = {
     news_hook: 'Сейчас',
     news_hooks: ['Сейчас'],
     btn_done: '✅ Готово',
+    btn_read_news: 'Читать новость',
     btn_10: '⏰ +10 мин',
     btn_30: '⏰ +30 мин',
     btn_60: '⏰ +1 ч',
@@ -80,6 +81,7 @@ const BOT_I18N = {
     news_hook: 'İndi',
     news_hooks: ['İndi'],
     btn_done: '✅ Edildi',
+    btn_read_news: 'Xəbəri oxu',
     btn_10: '⏰ +10 dəq',
     btn_30: '⏰ +30 dəq',
     btn_60: '⏰ +1 saat',
@@ -118,6 +120,7 @@ const BOT_I18N = {
     news_hook: 'Now',
     news_hooks: ['Now'],
     btn_done: '✅ Done',
+    btn_read_news: 'Read the news',
     btn_10: '⏰ +10 min',
     btn_30: '⏰ +30 min',
     btn_60: '⏰ +1 h',
@@ -240,20 +243,27 @@ export function formatReminderMessage(reminder, bodyText, attempt, maxAttempts, 
   return `${emoji} *${title}*${body}${newsBlock}${note}${header}${attemptLine}`;
 }
 
-export function reminderInlineKeyboard(reminderId, lang = 'ru') {
+function newsArticleUrl(url) {
+  const s = String(url || '').trim();
+  if (!/^https?:\/\//i.test(s) || s.length > 500) return '';
+  return s;
+}
+
+export function reminderInlineKeyboard(reminderId, lang = 'ru', newsUrl = null) {
   const L = dict(lang);
-  return {
-    inline_keyboard: [
-      [
-        { text: L.btn_done, callback_data: `ack:${reminderId}` },
-        { text: L.btn_10, callback_data: `snooze:${reminderId}:10` },
-      ],
-      [
-        { text: L.btn_30, callback_data: `snooze:${reminderId}:30` },
-        { text: L.btn_60, callback_data: `snooze:${reminderId}:60` },
-      ],
+  const rows = [
+    [
+      { text: L.btn_done, callback_data: `ack:${reminderId}` },
+      { text: L.btn_10, callback_data: `snooze:${reminderId}:10` },
     ],
-  };
+    [
+      { text: L.btn_30, callback_data: `snooze:${reminderId}:30` },
+      { text: L.btn_60, callback_data: `snooze:${reminderId}:60` },
+    ],
+  ];
+  const url = newsArticleUrl(newsUrl);
+  if (url) rows.push([{ text: L.btn_read_news || 'Читать новость', url }]);
+  return { inline_keyboard: rows };
 }
 
 // ============================================================================
@@ -280,7 +290,7 @@ async function getChatLang(env, chatId) {
   }
 }
 
-export async function tgSendReminderToUser(env, userId, reminder, bodyText, attempt, maxAttempts, newsText = null) {
+export async function tgSendReminderToUser(env, userId, reminder, bodyText, attempt, maxAttempts, newsText = null, newsUrl = null) {
   const chats = await env.DB.prepare(
     `SELECT chat_id FROM telegram_links WHERE user_id = ?1`,
   )
@@ -292,7 +302,7 @@ export async function tgSendReminderToUser(env, userId, reminder, bodyText, atte
 
   const lang = await getUserLang(env, userId);
   const text = formatReminderMessage(reminder, bodyText, attempt, maxAttempts, lang, newsText);
-  const keyboard = reminderInlineKeyboard(reminder.id, lang);
+  const keyboard = reminderInlineKeyboard(reminder.id, lang, newsUrl);
 
   let sent = 0;
   let failed = 0;

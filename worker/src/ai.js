@@ -328,8 +328,13 @@ export async function buildPushBody(
   if (text.length > 360) text = text.slice(0, 357) + '…';
 
   let newsLine = null;
+  let newsUrl = null;
   if (Array.isArray(newsCategories) && newsCategories.length && userId) {
-    newsLine = await pickNewsLine(env, pickLang(lang), newsCategories, userId);
+    const picked = await pickNewsLine(env, pickLang(lang), newsCategories, userId);
+    if (picked?.line) {
+      newsLine = picked.line;
+      newsUrl = picked.url || null;
+    }
   }
-  return { text, newsLine, challenge: null };
+  return { text, newsLine, newsUrl, challenge: null };
 }

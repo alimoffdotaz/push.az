@@ -683,10 +683,11 @@ async function processOneReminder(env, r, vapid, now) {
     userId: r.user_id,
   });
   const newsLine = built.newsLine || null;
+  const newsUrl = built.newsUrl || null;
 
   if (env.TELEGRAM_BOT_TOKEN) {
     try {
-      await tgSendReminderToUser(env, r.user_id, reminder, built.text, attempt, maxAttempts, newsLine);
+      await tgSendReminderToUser(env, r.user_id, reminder, built.text, attempt, maxAttempts, newsLine, newsUrl);
     } catch (err) {
       console.warn('[tg] send failed for reminder', r.id, err?.message || err);
     }
