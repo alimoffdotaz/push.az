@@ -1,5 +1,6 @@
 import { sendWebPush } from './push.js';
 import { normalizeTone, tonePlan } from './tones.js';
+import { computeNextFireAt, nextFireAfterAck } from './repeat.js';
 import { buildPushBody } from './ai.js';
 import { refreshNewsForActiveUsers } from './news.js';
 import {
@@ -475,14 +476,16 @@ async function handleAck(request, env, user) {
   }
 
   if (reminder.repeat && reminder.repeat !== 'none') {
-    const nextFire = computeNextFireAt(reminder.fire_at, reminder.repeat, now);
-    await env.DB.prepare(
-      `UPDATE reminders
-       SET fire_at = ?1, next_attempt_at = ?1, send_count = 0, last_sent_at = NULL, status = 'active', acked_at = NULL, updated_at = ?2
-       WHERE id = ?3`,
-    )
-      .bind(nextFire, now, reminderId)
-      .run();
+    const nextFire = nextFireAfterAck(reminder, now);
+    if (nextFire !== Number(reminder.fire_at)) {
+      await env.DB.prepare(
+        `UPDATE reminders
+         SET fire_at = ?1, next_attempt_at = ?1, send_count = 0, last_sent_at = NULL, status = 'active', acked_at = NULL, updated_at = ?2
+         WHERE id = ?3`,
+      )
+        .bind(nextFire, now, reminderId)
+        .run();
+    }
     return jsonResponse({ ok: true, nextFire }, 200, request, env);
   }
 
@@ -801,14 +804,3 @@ function getVapidConfig(env) {
   };
 }
 
-function computeNextFireAt(prevFireAt, repeat, now) {
-  let t = prevFireAt;
-  do {
-    const d = new Date(t);
-    if (repeat === 'daily') d.setUTCDate(d.getUTCDate() + 1);
-    else if (repeat === 'weekly') d.setUTCDate(d.getUTCDate() + 7);
-    else if (repeat === 'monthly') d.setUTCMonth(d.getUTCMonth() + 1);
-    t = d.getTime();
-  } while (t <= now);
-  return t;
-}
