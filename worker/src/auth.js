@@ -20,6 +20,56 @@ function parseUserNewsCategories(raw) {
   }
 }
 
+/** Public profile used by /me and by login/register finish. */
+export function publicUserFromRow(userId, row, asmaEnabled = false) {
+  return {
+    id: userId,
+    displayName: row?.display_name || 'Me',
+    lang: row?.lang || 'ru',
+    newsCategories: parseUserNewsCategories(row?.news_categories),
+    namaz: parseNamazSettings(row),
+    asmaEnabled: !!asmaEnabled,
+  };
+}
+
+async function loadPublicUser(env, userId, fallback = {}) {
+  let asmaEnabled = false;
+  try {
+    const rowN = await env.DB.prepare(
+      `SELECT display_name, lang, news_categories, namaz_enabled, namaz_lat, namaz_lng, namaz_city, namaz_timezone, namaz_prayers, namaz_lead_min, namaz_fajr_pre1h
+       FROM users WHERE id = ?1`,
+    )
+      .bind(userId)
+      .first();
+    try {
+      const rowA = await env.DB.prepare(`SELECT asma_enabled FROM users WHERE id = ?1`)
+        .bind(userId)
+        .first();
+      asmaEnabled = Number(rowA?.asma_enabled) === 1;
+    } catch {
+      asmaEnabled = false;
+    }
+    return publicUserFromRow(userId, rowN || fallbackRow(fallback), asmaEnabled);
+  } catch {
+    try {
+      const rowN = await env.DB.prepare(`SELECT display_name, lang, news_categories FROM users WHERE id = ?1`)
+        .bind(userId)
+        .first();
+      return publicUserFromRow(userId, rowN || fallbackRow(fallback), false);
+    } catch {
+      return publicUserFromRow(userId, fallbackRow(fallback), false);
+    }
+  }
+}
+
+function fallbackRow(fallback = {}) {
+  return {
+    display_name: fallback.displayName || fallback.display_name || 'Me',
+    lang: fallback.lang || 'ru',
+    news_categories: fallback.news_categories,
+  };
+}
+
 // ============================================================================
 // Utility
 // ============================================================================
@@ -319,20 +369,13 @@ export async function handleRegisterFinish(request, env) {
       .run();
   }
 
-  const userRow = await env.DB.prepare(`SELECT display_name, lang, news_categories FROM users WHERE id = ?1`)
-    .bind(row.user_id)
-    .first();
+  const user = await loadPublicUser(env, row.user_id);
 
   return {
     ok: true,
     token: session.token,
     expiresAt: session.expiresAt,
-    user: {
-      id: row.user_id,
-      displayName: userRow?.display_name || 'Me',
-      lang: userRow?.lang || 'ru',
-      newsCategories: parseUserNewsCategories(userRow?.news_categories),
-    },
+    user,
   };
 }
 
@@ -440,20 +483,13 @@ export async function handleLoginFinish(request, env) {
       .run();
   }
 
-  const userRow = await env.DB.prepare(`SELECT display_name, lang, news_categories FROM users WHERE id = ?1`)
-    .bind(credRow.user_id)
-    .first();
+  const user = await loadPublicUser(env, credRow.user_id);
 
   return {
     ok: true,
     token: session.token,
     expiresAt: session.expiresAt,
-    user: {
-      id: credRow.user_id,
-      displayName: userRow?.display_name || 'Me',
-      lang: userRow?.lang || 'ru',
-      newsCategories: parseUserNewsCategories(userRow?.news_categories),
-    },
+    user,
   };
 }
 
@@ -471,39 +507,13 @@ export async function handleMe(request, env) {
     .bind(user.userId)
     .all();
 
-  let newsCategories = [];
-  let namaz = parseNamazSettings(null);
-  let asmaEnabled = false;
-  try {
-    const rowN = await env.DB.prepare(
-      `SELECT news_categories, namaz_enabled, namaz_lat, namaz_lng, namaz_city, namaz_timezone, namaz_prayers, namaz_lead_min, namaz_fajr_pre1h
-       FROM users WHERE id = ?1`,
-    )
-      .bind(user.userId)
-      .first();
-    newsCategories = parseUserNewsCategories(rowN?.news_categories);
-    namaz = parseNamazSettings(rowN);
-    try {
-      const rowA = await env.DB.prepare(`SELECT asma_enabled FROM users WHERE id = ?1`)
-        .bind(user.userId)
-        .first();
-      asmaEnabled = Number(rowA?.asma_enabled) === 1;
-    } catch {
-      asmaEnabled = false;
-    }
-  } catch {
-    try {
-      const rowN = await env.DB.prepare(`SELECT news_categories FROM users WHERE id = ?1`)
-        .bind(user.userId)
-        .first();
-      newsCategories = parseUserNewsCategories(rowN?.news_categories);
-    } catch {
-      newsCategories = [];
-    }
-  }
+  const publicUser = await loadPublicUser(env, user.userId, {
+    displayName: user.displayName,
+    lang: user.lang,
+  });
 
   return {
-    user: { id: user.userId, displayName: user.displayName, lang: user.lang, newsCategories, namaz, asmaEnabled },
+    user: publicUser,
     credentials: creds.results || [],
   };
 }

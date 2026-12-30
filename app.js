@@ -418,6 +418,23 @@ async function saveSession(token, user) {
   await config.set('user', user);
 }
 
+function userSettingsLoaded(user) {
+  return !!(user && Object.prototype.hasOwnProperty.call(user, 'asmaEnabled') && user.namaz);
+}
+
+async function refreshUserProfile() {
+  if (!state.workerUrl || !state.sessionToken) return false;
+  try {
+    const me = await api('/api/auth/me', { method: 'GET' });
+    if (me?.user) {
+      state.user = me.user;
+      await config.set('user', me.user);
+      return true;
+    }
+  } catch {}
+  return false;
+}
+
 async function clearSession() {
   state.sessionToken = '';
   state.user = null;
@@ -607,6 +624,8 @@ function setupAuthScreen() {
 
 async function afterLoginSuccess(user) {
   hideAuthScreen();
+  await refreshUserProfile();
+  user = state.user || user;
   if (user?.lang && SUPPORTED_LANGS.includes(user.lang) && user.lang !== getLang()) {
     await changeLang(user.lang, { skipServer: true });
   }
@@ -759,7 +778,7 @@ async function refreshNamazToday() {
     if (r?.namaz) {
       state.user = { ...state.user, namaz: r.namaz };
       await config.set('user', state.user);
-      updateNamazLocLabel();
+      fillNamazSettings();
     }
     const tms = r?.today?.timings;
     if (!tms) return;
@@ -1848,6 +1867,7 @@ async function openSettings() {
   if (langSel) langSel.value = getLang();
   const themeSel = document.getElementById('settings-theme');
   if (themeSel) themeSel.value = getStoredTheme();
+  await refreshUserProfile();
   renderAccountSection();
   const newsBox = document.getElementById('settings-news');
   if (newsBox) newsBox.hidden = !state.user;
@@ -1886,7 +1906,7 @@ async function saveSettings(e) {
       }
     }
     const asmaBox = document.getElementById('settings-asma');
-    if (asmaBox) {
+    if (asmaBox && userSettingsLoaded(state.user)) {
       try {
         const r = await api('/api/user/asma', {
           method: 'POST',
@@ -1901,7 +1921,7 @@ async function saveSettings(e) {
       }
     }
     const namazBox = document.getElementById('settings-namaz');
-    if (namazBox) {
+    if (namazBox && userSettingsLoaded(state.user)) {
       const enabled = !!document.getElementById('namaz-enabled')?.checked;
       const prayers = Array.from(document.querySelectorAll('input[name="namaz-prayer"]:checked')).map(
         (i) => i.value,
